@@ -1,3 +1,4 @@
+
 name: Build ThoughtCraft
 
 on:
@@ -25,6 +26,53 @@ jobs:
       - name: Extract project
         run: unzip -o ThoughtCraft-cloud-build.zip -d extracted
 
+      - name: Fix Loom loading
+        run: |
+          cat > extracted/thoughtcraft/build.gradle <<'EOF'
+          buildscript {
+              repositories {
+                  maven { url = 'https://maven.fabricmc.net/' }
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'net.fabricmc:fabric-loom:1.13.3'
+              }
+          }
+
+          apply plugin: 'net.fabricmc.fabric-loom-remap'
+          apply plugin: 'maven-publish'
+
+          version = project.mod_version
+          group = project.maven_group
+
+          base {
+              archivesName = project.archives_base_name
+          }
+
+          repositories {}
+
+          dependencies {
+              minecraft "com.mojang:minecraft:${project.minecraft_version}"
+              mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+              modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+              modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+          }
+
+          processResources {
+              inputs.property 'version', project.version
+              filesMatching('fabric.mod.json') {
+                  expand 'version': project.version
+              }
+          }
+
+          java {
+              toolchain {
+                  languageVersion = JavaLanguageVersion.of(21)
+              }
+              withSourcesJar()
+          }
+          EOF
+
       - name: Build mod
         run: gradle -p extracted/thoughtcraft build
 
@@ -33,4 +81,3 @@ jobs:
         with:
           name: ThoughtCraft-JAR
           path: extracted/thoughtcraft/build/libs/*.jar
-
